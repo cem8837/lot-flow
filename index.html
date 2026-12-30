@@ -23,7 +23,7 @@
 -->
 <style>
   :root{
-    --navy:#16324f; --navy2:#1f4a73; --bg:#f4f6f8; --card:#fff;
+    --navy:#16324f; --navy2:#1f4a73; --bg:#f3f6f9; --card:#fff;
     --text:#22303c; --muted:#6b7a86; --line:#dde4ea;
     --red:#c0392b; --red-bg:#fdeceb; --yellow:#b7791f; --yellow-bg:#fff6e0;
     --green:#1e7d46; --green-bg:#e7f5ec; --normal:#5b6b77; --normal-bg:#eef2f5;
@@ -32,31 +32,53 @@
   body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
        background:var(--bg);color:var(--text);font-size:16px;line-height:1.55}
   a{color:var(--navy2);text-decoration:none}
-  .topbar{background:var(--navy);color:#fff;padding:12px 16px;display:flex;
-          justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .topbar{background:var(--navy);color:#fff;padding:10px 16px;display:flex;
+          justify-content:space-between;align-items:center;gap:10px}
   .topbar strong{font-size:18px;letter-spacing:1px}
   .topbar small{opacity:.85}
-  .top-right{display:flex;align-items:center;gap:10px;font-size:14px;flex-wrap:wrap}
+  .top-right{display:flex;align-items:center;gap:8px;font-size:13px}
   .top-right a{color:#cfe2f3}
   .source-bar{background:#e8eff6;color:var(--navy);padding:8px 16px;font-size:13px;
               border-bottom:1px solid var(--line)}
-  main{max-width:960px;margin:0 auto;padding:16px 14px 96px}
-  h1{font-size:22px;margin:6px 0 4px}
-  h2{font-size:18px;margin:18px 0 8px}
+  main{max-width:960px;margin:0 auto;padding:18px 14px 96px}
+  h1{font-size:22px;margin:2px 0 4px;letter-spacing:.2px}
+  h2{font-size:17px;margin:18px 0 8px}
+  main>h1+p{margin-top:0;margin-bottom:14px}
+  main>a:first-child{display:inline-block;margin-bottom:8px;font-weight:700}
   .muted{color:var(--muted)} .small{font-size:14px}
-  .kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+  .kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0 18px}
   @media(min-width:700px){.kpi-grid{grid-template-columns:repeat(4,1fr)}}
   .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;
        padding:16px;text-align:center}
   .kpi-num{font-size:34px;font-weight:700;color:var(--navy)}
+  button.kpi{font-family:inherit;font-size:16px;color:var(--text);width:100%}
+  .kpi-click{cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
+  .kpi-click:hover{border-color:var(--navy2);box-shadow:0 4px 14px rgba(22,50,79,.16);transform:translateY(-2px)}
+  .kpi-click:active{transform:scale(.98);background:#eef4fa}
+  .kpi-click:focus-visible{outline:3px solid var(--navy2);outline-offset:2px}
+  .kpi-hint{display:block;margin-top:6px;font-size:13px;font-weight:700;color:var(--navy2)}
+  .flash-highlight{animation:flashHi 1.8s ease-out}
+  @keyframes flashHi{0%{box-shadow:0 0 0 4px rgba(31,74,115,.55);background:#fff3cd}
+    100%{box-shadow:0 0 0 0 rgba(31,74,115,0)}}
+  #lot-list,#watch-list,#detail-top,.lot-card{scroll-margin-top:16px;scroll-margin-bottom:110px}
   .lot-card{display:block;background:var(--card);border:1px solid var(--line);
             border-left:6px solid var(--normal);border-radius:14px;
-            padding:14px 16px;margin:10px 0;color:var(--text)}
+            padding:14px 16px;margin:10px 0;color:var(--text);
+            box-shadow:0 2px 8px rgba(22,50,79,.04)}
+  .lot-card:hover{border-top-color:#bdc9d4;border-right-color:#bdc9d4;border-bottom-color:#bdc9d4;
+                  box-shadow:0 5px 16px rgba(22,50,79,.09)}
   .lot-card.light-red{border-left-color:var(--red)}
   .lot-card.light-yellow{border-left-color:#e0a800}
   .lot-card.light-green{border-left-color:var(--green)}
   .card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .card-head strong{font-size:19px}
+  .lot-meta{margin-top:3px;color:var(--muted);font-size:14px}
+  .lot-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 12px;
+             margin-top:10px;padding:10px 0;border-top:1px solid #edf1f4;border-bottom:1px solid #edf1f4}
+  .lot-stat{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+  .lot-stat span{color:var(--muted)}
+  .lot-stat strong{color:var(--text)}
+  .lot-due{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:14px}
   .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
   .badge-red{background:var(--red-bg);color:var(--red)}
   .badge-yellow{background:var(--yellow-bg);color:var(--yellow)}
@@ -68,7 +90,7 @@
   .reply-line{margin-top:8px;padding:9px 11px;background:#f2f7fb;border-radius:10px;font-size:14px}
   .no-reply{color:var(--red);font-weight:700}
   .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;
-         padding:16px;margin:12px 0}
+         padding:16px;margin:12px 0;box-shadow:0 2px 8px rgba(22,50,79,.035)}
   .panel h2{margin-top:0;font-size:16px}
   table{width:100%;border-collapse:collapse;font-size:15px}
   th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -91,7 +113,7 @@
   .alert-info{background:#e8f1fa;color:var(--navy)}
   .alert-error{background:var(--red-bg);color:var(--red)}
   .alert-success{background:var(--green-bg);color:var(--green)}
-  .search-row{display:flex;gap:8px;margin:12px 0}
+  .search-row{display:flex;gap:8px;margin:12px 0 14px}
   .search-row input{flex:1}.search-row select{width:128px}
   .bottom-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;
               border-top:1px solid var(--line);display:flex;z-index:10;
@@ -103,6 +125,23 @@
   .login-wrap{max-width:480px;margin:0 auto;padding:36px 16px}
   .hidden{display:none}
   .right{text-align:right}
+  @media(max-width:699px){
+    .topbar small{display:none}
+    .top-right>a{display:none}
+    .top-right .btn-sm{padding:7px 9px;font-size:12px}
+    .source-bar{font-size:12px}
+    main{padding:14px 10px 92px}
+    .kpi{padding:12px 6px}
+    .kpi-num{font-size:28px}
+    .kpi-hint{font-size:12px}
+    .lot-card{padding:12px}
+    .lot-stats{grid-template-columns:1fr}
+  }
+  @media(max-width:420px){
+    .topbar{padding-left:12px;padding-right:12px}
+    .top-right{gap:6px}
+    .top-right>span{max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  }
 </style>
 </head>
 <body>
@@ -178,6 +217,10 @@ let state = null;   // {user, responses[], notifications[], settings{}}
 let view = "dashboard";
 let currentLot = null;
 let flash = null;   // {type, text}
+let lotsStatusFilter = "all";  // LOT 清單狀態篩選（KPI 卡點擊時設定）
+let lotsQuery = "";            // LOT 清單搜尋字
+let watchLightFilter = "all";  // 重點看管燈號篩選（紅燈卡點擊時 = "red"）
+let pendingHighlightId = null; // 跳轉後要捲到並高亮的元素 id
 
 function seedState(){
   const now = nowStr();
@@ -242,19 +285,22 @@ function watchList(){
 function lotCard(l){
   const r = l.latest_reply;
   const replyHtml = r
-    ? '<div class="reply-line">處置：'+esc(r.reply_text)+'<br>預定完成日：<strong>'
-      +esc(r.expected_date)+'</strong>（'+esc(r.name)+' '+esc(r.created_at)+' 回覆）</div>'
+    ? '<div class="reply-line">處置：'+esc(r.reply_text)+'<br><span class="muted">預定完成日：</span><strong>'
+      +esc(r.expected_date)+'</strong> <span class="muted">（'+esc(r.name)+' '+esc(r.created_at)+' 回覆）</span></div>'
     : '<div class="reply-line no-reply">尚無處置回覆</div>';
   const dueText = l.due_in>=0 ? "剩 "+l.due_in+" 天" : "已逾 "+(-l.due_in)+" 天";
-  return '<a class="lot-card light-'+l.light+'" href="#" onclick="return openLot(\''+l.lot_no+'\')">'
+  return '<a id="card-'+esc(l.lot_no)+'" class="lot-card light-'+l.light+'" href="#" onclick="return openLot(\''+l.lot_no+'\')">'
     + '<div class="card-head"><strong>'+esc(l.part_no)+'</strong>'
     + '<span class="badge badge-'+l.light+'">'+esc(l.light_text)+'</span></div>'
-    + '<div class="small muted">'+esc(l.lot_no)+'・工單 '+esc(l.order_no)+'・責任者 '+esc(l.owner)+'</div>'
+    + '<div class="lot-meta">'+esc(l.lot_no)+'　工單 '+esc(l.order_no)+'　責任者 '+esc(l.owner)+'</div>'
     + '<div class="progress"><div class="progress-bar" style="width:'+Math.min(l.rate,100)+'%"></div></div>'
-    + '<div class="small">累計良品 '+num(l.good_cum)+' / 中殘門檻 '+num(l.target)+'（'+l.rate+'%）'
-    + '　差額 <strong>'+num(l.gap)+'</strong>　停滯 <strong>'+l.stagnation+' 天</strong>'
-    + '　重檢未達 '+l.recheck+' 次</div>'
-    + '<div class="small">納期 '+esc(l.due_date)+'（'+dueText+'）</div>'
+    + '<div class="lot-stats">'
+    + '<div class="lot-stat"><span>累計良品／門檻</span><strong>'+num(l.good_cum)+' / '+num(l.target)+'（'+l.rate+'%）</strong></div>'
+    + '<div class="lot-stat"><span>差額</span><strong>'+num(l.gap)+' 件</strong></div>'
+    + '<div class="lot-stat"><span>停滯</span><strong>'+l.stagnation+' 天</strong></div>'
+    + '<div class="lot-stat"><span>重檢未達</span><strong>'+l.recheck+' 次</strong></div>'
+    + '</div>'
+    + '<div class="lot-due"><span>納期 '+esc(l.due_date)+'</span><strong>'+dueText+'</strong></div>'
     + replyHtml + '</a>';
 }
 function flashHtml(){
@@ -296,27 +342,46 @@ function pageLogin(){
 }
 function pageDashboard(){
   const lots = loadLots(), pending = lots.filter(l=>!l.done), watch = watchList();
-  const kpis = [["待處理 LOT",pending.length],
-    ["紅燈重點看管",pending.filter(l=>l.light==="red").length],
-    ["中殘完成",lots.filter(l=>l.done).length],
-    ["最久停滯(天)",pending.reduce((m,l)=>Math.max(m,l.stagnation),0)]];
-  const cards = kpis.map(k=>'<div class="kpi"><div class="kpi-num">'+k[1]+'</div><div>'+k[0]+'</div></div>').join("");
+  const longest = pending.slice().sort((a,b)=> b.stagnation-a.stagnation || a.due_in-b.due_in)[0];
+  const kpis = [
+    {label:"待處理 LOT", value:pending.length, action:"kpiGoPending()",
+     hint:"點看待處理清單 ›", aria:"待處理 LOT "+pending.length+" 筆，點看待處理清單"},
+    {label:"紅燈重點看管", value:pending.filter(l=>l.light==="red").length, action:"kpiGoRed()",
+     hint:"點看紅燈重點品 ›", aria:"紅燈重點看管，點看紅燈重點品清單"},
+    {label:"中殘完成", value:lots.filter(l=>l.done).length, action:"kpiGoDone()",
+     hint:"點看已完成清單 ›", aria:"中殘完成，點看已完成清單"},
+    {label:"最久停滯(天)", value:longest?longest.stagnation:0, action:"kpiGoLongest()",
+     hint:longest?("點看 "+longest.part_no+" 明細 ›"):"目前無待處理",
+     aria:"最久停滯，點看停滯最久的 LOT 明細"}];
+  const cards = kpis.map(k=>'<button type="button" class="kpi kpi-click" onclick="'+k.action
+    +'" aria-label="'+esc(k.aria)+'"><div class="kpi-num">'+k.value+'</div><div>'+k.label
+    +'</div><span class="kpi-hint">'+esc(k.hint)+'</span></button>').join("");
   return layout("dashboard",
-    '<h1>中殘狀況總覽</h1><p class="muted">拿起手機，掌握中殘、處置進度與重點看管品番。</p>'
+    '<h1>中殘狀況總覽</h1><p class="muted">拿起手機，掌握中殘、處置進度與重點看管品番。'
+    + '上方四格都可以點，會跳到對應清單或明細。</p>'
     + '<div class="kpi-grid">'+cards+'</div>'
     + '<h2>重點看管品番（前 5）</h2>'
     + (watch.slice(0,5).map(lotCard).join("") || "<p>目前沒有重點看管品番。</p>")
     + '<button class="btn" onclick="go(\'watch\')">看全部重點看管</button>');
 }
 function pageWatch(){
-  const watch = watchList();
+  let watch = watchList();
+  const redOnly = watchLightFilter === "red";
+  if(redOnly) watch = watch.filter(l=>l.light==="red");
+  const banner = redOnly
+    ? '<div class="alert alert-error">目前只顯示<strong>紅燈重點品</strong>（'+watch.length+' 筆）。'
+      + ' <a href="#" onclick="return clearWatchFilter()">顯示全部重點看管</a></div>'
+    : "";
   return layout("watch",
     '<h1>重點看管品番</h1><p class="muted">可能遲延影響納期、必須重點看管者。紅燈優先，依納期排序。</p>'
-    + (watch.map(lotCard).join("") || "<p>目前沒有重點看管品番。</p>"));
+    + banner
+    + '<div id="watch-list">'
+    + (watch.map(lotCard).join("") || "<p>目前沒有符合條件的重點看管品番。</p>")
+    + '</div>');
 }
 function pageLots(){
-  const q = (document.getElementById("q")||{}).value || "";
-  const st = (document.getElementById("status")||{}).value || "all";
+  const q = lotsQuery;
+  const st = lotsStatusFilter;
   let lots = loadLots();
   if(q) lots = lots.filter(l =>
     (l.lot_no+l.part_no+l.owner).toLowerCase().includes(q.toLowerCase()));
@@ -324,12 +389,17 @@ function pageLots(){
   if(st==="done") lots = lots.filter(l=>l.done);
   return layout("lots",
     '<h1>LOT 追蹤清單</h1>'
-    + '<div class="search-row"><input id="q" placeholder="搜尋 LOT／品番／責任者" value="'+esc(q)+'" oninput="render()">'
-    + '<select id="status" onchange="render()">'
+    + (st!=="all" ? '<div class="alert alert-info">目前篩選：<strong>'
+        + (st==="pending"?"待處理":"中殘完成") + '</strong>（'+lots.length+' 筆）'
+        + ' <a href="#" onclick="return clearLotsFilter()">顯示全部</a></div>' : "")
+    + '<div class="search-row"><input id="q" placeholder="搜尋 LOT／品番／責任者" value="'+esc(q)+'" oninput="lotsQuery=this.value;render()">'
+    + '<select id="status" onchange="lotsStatusFilter=this.value;render()">'
     + '<option value="all"'+(st==="all"?" selected":"")+'>全部</option>'
     + '<option value="pending"'+(st==="pending"?" selected":"")+'>待處理</option>'
     + '<option value="done"'+(st==="done"?" selected":"")+'>中殘完成</option></select></div>'
-    + (lots.map(lotCard).join("") || "<p>沒有符合條件的 LOT。</p>"));
+    + '<div id="lot-list">'
+    + (lots.map(lotCard).join("") || "<p>沒有符合條件的 LOT。</p>")
+    + '</div>');
 }
 function pageDetail(){
   const l = loadLots().find(x=>x.lot_no===currentLot);
@@ -341,7 +411,7 @@ function pageDetail(){
   ).join("") || '<p class="muted">尚無處置回覆，請在下方手機輸入。</p>';
   return layout("lots",
     '<a href="#" onclick="return go(\'lots\')">← 回清單</a>'
-    + '<h1>'+esc(l.part_no)+' <span class="badge badge-'+l.light+'">'+esc(l.light_text)+'</span></h1>'
+    + '<h1 id="detail-top">'+esc(l.part_no)+' <span class="badge badge-'+l.light+'">'+esc(l.light_text)+'</span></h1>'
     + '<section class="panel"><h2>IBM AS/400 資料（唯讀）</h2><table>'
     + '<tr><th>LOT</th><td>'+esc(l.lot_no)+'</td><th>工單</th><td>'+esc(l.order_no)+'</td></tr>'
     + '<tr><th>投入數</th><td>'+num(l.input_qty)+'</td><th>責任者</th><td>'+esc(l.owner)+'</td></tr>'
@@ -423,17 +493,57 @@ function render(){
   const pages = {dashboard:pageDashboard, watch:pageWatch, lots:pageLots,
                  detail:pageDetail, notifications:pageNotifications,
                  reports:pageReports, settings:pageSettings};
-  const keepQ = view==="lots" && document.getElementById("q");
-  const qVal = keepQ ? document.getElementById("q").value : null;
-  const qFocus = keepQ && document.activeElement === document.getElementById("q");
+  const qEl = view==="lots" ? document.getElementById("q") : null;
+  const qFocus = !!(qEl && document.activeElement === qEl);
   app.innerHTML = (pages[view]||pageDashboard)();
-  if(qVal !== null){
+  if(qFocus){
     const q = document.getElementById("q");
-    if(q){ q.value = qVal; if(qFocus){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } }
+    if(q){ q.focus(); if(q.setSelectionRange) q.setSelectionRange(q.value.length,q.value.length); }
+    return; // 搜尋打字中不捲動
+  }
+  if(pendingHighlightId){
+    const targetId = pendingHighlightId; pendingHighlightId = null;
+    const el = document.getElementById(targetId);
+    if(el){
+      if(el.classList) el.classList.add("flash-highlight");
+      if(el.scrollIntoView) el.scrollIntoView({behavior:"smooth", block:"start"});
+      setTimeout(()=>{ if(el.classList) el.classList.remove("flash-highlight"); }, 1900);
+      return;
+    }
   }
   window.scrollTo(0,0);
 }
-function go(v){ view = v; render(); return false; }
+function go(v){
+  // 從底部導覽/一般連結進入清單時顯示全部；KPI 卡跳轉走下方專用函式保留篩選
+  if(v==="lots"){ lotsStatusFilter = "all"; lotsQuery = ""; }
+  if(v==="watch"){ watchLightFilter = "all"; }
+  view = v; render(); return false;
+}
+function clearLotsFilter(){ lotsStatusFilter = "all"; lotsQuery = ""; render(); return false; }
+function clearWatchFilter(){ watchLightFilter = "all"; render(); return false; }
+/* 總覽 KPI 卡點擊跳轉 */
+function kpiGoPending(){ // 待處理 LOT → LOT 清單（篩待處理）
+  lotsStatusFilter = "pending"; lotsQuery = "";
+  view = "lots"; pendingHighlightId = "lot-list"; render(); return false;
+}
+function kpiGoDone(){ // 中殘完成 → LOT 清單（篩已完成）
+  lotsStatusFilter = "done"; lotsQuery = "";
+  view = "lots"; pendingHighlightId = "lot-list"; render(); return false;
+}
+function kpiGoRed(){ // 紅燈重點看管 → 重點看管清單（只顯示紅燈）
+  watchLightFilter = "red";
+  view = "watch"; pendingHighlightId = "watch-list"; render(); return false;
+}
+function kpiGoLongest(){ // 最久停滯 → 停滯最久那筆 LOT 明細
+  const pending = loadLots().filter(l=>!l.done)
+    .sort((a,b)=> b.stagnation-a.stagnation || a.due_in-b.due_in);
+  if(!pending.length){
+    flash = {type:"info", text:"目前沒有待處理 LOT，沒有停滯案件"};
+    render(); return false;
+  }
+  currentLot = pending[0].lot_no;
+  view = "detail"; pendingHighlightId = "detail-top"; render(); return false;
+}
 function openLot(lotNo){ currentLot = lotNo; view = "detail"; render(); return false; }
 function doLogin(ev){
   ev.preventDefault();
