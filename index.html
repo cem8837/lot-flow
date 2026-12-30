@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中檢工管 LOT 追蹤系統</title>
+<!--
+  中檢工管待處理 LOT 追蹤系統 — GitHub Pages 靜態展示版（單一檔案）
+  =====================================================================
+  資料分工（與專題報告一致）：
+    - LOT / 品番 / 累計良品 / 中殘門檻 / 納期：正式架構來自
+      IBM Power System (AS/400)，每日中檢後由中檢工管人員 KeyIn 入 IBM，
+      網頁唯讀連結呈現，不另建 LOT 主檔、不回寫 IBM。
+    - 處置回覆 / 預定完成日 / 通知歷程 / 系統參數：責任者在手機網頁輸入，
+      正式版存本系統 MySQL；本靜態展示版存瀏覽器 LocalStorage。
+
+  重要限制：GitHub Pages 只能放靜態網頁，沒有後端伺服器，
+  因此「無法」直接連線 IBM AS/400 或 MySQL。本版 IBM 資料為示範資料
+  （模擬 IBM 回傳），回覆資料只存在自己這台裝置的瀏覽器，不會同步給別人。
+  正式上線需後端（PHP/Python + ODBC 唯讀連 Db2 for i + MySQL），見 README.md。
+
+  本檔案 CSS / JS 全內嵌、無外部依賴，離線雙擊開啟也能跑。
+-->
+<style>
+  :root{
+    --navy:#16324f; --navy2:#1f4a73; --bg:#f4f6f8; --card:#fff;
+    --text:#22303c; --muted:#6b7a86; --line:#dde4ea;
+    --red:#c0392b; --red-bg:#fdeceb; --yellow:#b7791f; --yellow-bg:#fff6e0;
+    --green:#1e7d46; --green-bg:#e7f5ec; --normal:#5b6b77; --normal-bg:#eef2f5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+       background:var(--bg);color:var(--text);font-size:16px;line-height:1.55}
+  a{color:var(--navy2);text-decoration:none}
+  .topbar{background:var(--navy);color:#fff;padding:12px 16px;display:flex;
+          justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .topbar strong{font-size:18px;letter-spacing:1px}
+  .topbar small{opacity:.85}
+  .top-right{display:flex;align-items:center;gap:10px;font-size:14px;flex-wrap:wrap}
+  .top-right a{color:#cfe2f3}
+  .source-bar{background:#e8eff6;color:var(--navy);padding:8px 16px;font-size:13px;
+              border-bottom:1px solid var(--line)}
+  main{max-width:960px;margin:0 auto;padding:16px 14px 96px}
+  h1{font-size:22px;margin:6px 0 4px}
+  h2{font-size:18px;margin:18px 0 8px}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  .kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+  @media(min-width:700px){.kpi-grid{grid-template-columns:repeat(4,1fr)}}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;
+       padding:16px;text-align:center}
+  .kpi-num{font-size:34px;font-weight:700;color:var(--navy)}
+  .lot-card{display:block;background:var(--card);border:1px solid var(--line);
+            border-left:6px solid var(--normal);border-radius:14px;
+            padding:14px 16px;margin:10px 0;color:var(--text)}
+  .lot-card.light-red{border-left-color:var(--red)}
+  .lot-card.light-yellow{border-left-color:#e0a800}
+  .lot-card.light-green{border-left-color:var(--green)}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card-head strong{font-size:19px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap}
+  .badge-red{background:var(--red-bg);color:var(--red)}
+  .badge-yellow{background:var(--yellow-bg);color:var(--yellow)}
+  .badge-green{background:var(--green-bg);color:var(--green)}
+  .badge-normal{background:var(--normal-bg);color:var(--normal)}
+  .badge-gray{background:#e9edf1;color:#43525e}
+  .progress{height:10px;background:#e6ecf1;border-radius:999px;overflow:hidden;margin:10px 0}
+  .progress-bar{height:100%;background:var(--navy2);border-radius:999px}
+  .reply-line{margin-top:8px;padding:9px 11px;background:#f2f7fb;border-radius:10px;font-size:14px}
+  .no-reply{color:var(--red);font-weight:700}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;
+         padding:16px;margin:12px 0}
+  .panel h2{margin-top:0;font-size:16px}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;white-space:nowrap}
+  .history-item{padding:10px 0;border-bottom:1px solid var(--line)}
+  .history-item:last-child{border-bottom:none}
+  label{display:block;font-weight:700;margin:14px 0 6px}
+  input,select,textarea{width:100%;padding:13px 12px;font-size:17px;border:1px solid #b9c6d2;
+        border-radius:10px;background:#fff;color:var(--text);font-family:inherit}
+  .btn{display:block;width:100%;padding:15px;font-size:18px;font-weight:700;border:none;
+       border-radius:12px;background:var(--navy2);color:#fff;cursor:pointer;margin-top:16px}
+  .btn:active{opacity:.85}
+  .btn-outline{background:#fff;color:var(--navy2);border:2px solid var(--navy2)}
+  .btn-danger{background:var(--red)}
+  .btn-sm{width:auto;padding:8px 14px;font-size:14px;margin-top:0;border-radius:9px}
+  .btn-row{display:flex;gap:10px;margin-top:12px}
+  .btn-row .btn{margin-top:0}
+  .btn-success{background:var(--green)}
+  .alert{padding:12px 14px;border-radius:12px;margin:12px 0;font-size:15px}
+  .alert-info{background:#e8f1fa;color:var(--navy)}
+  .alert-error{background:var(--red-bg);color:var(--red)}
+  .alert-success{background:var(--green-bg);color:var(--green)}
+  .search-row{display:flex;gap:8px;margin:12px 0}
+  .search-row input{flex:1}.search-row select{width:128px}
+  .bottom-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;
+              border-top:1px solid var(--line);display:flex;z-index:10;
+              padding-bottom:env(safe-area-inset-bottom)}
+  .nav-item{flex:1;text-align:center;padding:9px 2px 8px;color:var(--muted);
+            font-size:13px;cursor:pointer;background:none;border:none;font-family:inherit}
+  .nav-item span{display:block;font-size:20px;line-height:1.2}
+  .nav-item.active{color:var(--navy2);font-weight:700}
+  .login-wrap{max-width:480px;margin:0 auto;padding:36px 16px}
+  .hidden{display:none}
+  .right{text-align:right}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   資料層說明
+   - IBM_LOTS：模擬 IBM Power System (AS/400) 回傳的唯讀資料（示範資料）。
+     正式版改由後端以 ODBC 唯讀查詢 Db2 for i 後回傳相同欄位，
+     GitHub Pages 靜態版無法直連 AS/400，故在此以示範資料模擬。
+   - 管理資料（處置回覆/預定完成日/通知/參數）：存 LocalStorage，
+     正式版存 MySQL，責任者在手機網頁輸入。
+   ===================================================================== */
+
+// 示範帳號：帳號 -> {password, name, role}（展示用；正式版改伺服器登入驗證）
+const USERS = {
+  chief:   {password:"1234", name:"王小明",     role:"股長"},
+  section: {password:"1234", name:"李美玲",     role:"部門課長"},
+  prod:    {password:"1234", name:"張經理",     role:"生產經理"},
+  plan:    {password:"1234", name:"劉經理",     role:"生管經理"},
+  gm:      {password:"1234", name:"總經理",     role:"總經理"},
+  chair:   {password:"1234", name:"董事長",     role:"董事長"},
+  admin:   {password:"1234", name:"系統管理者", role:"管理者"}
+};
+
+// 四層升級：層級 -> [名稱, 收件角色]
+const LEVELS = {
+  1:["一般通知","股長＋部門課長"],
+  2:["至急品","生產經理＋生管經理"],
+  3:["大至急品","總經理"],
+  4:["最終通知","董事長（免回覆）"]
+};
+
+function dstr(offsetDays){
+  const d = new Date(); d.setDate(d.getDate()+offsetDays);
+  return d.toISOString().slice(0,10);
+}
+function todayStr(){ return dstr(0); }
+function nowStr(){
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
+function daysBetween(a,b){ // b - a（天）
+  return Math.round((new Date(b+"T00:00:00") - new Date(a+"T00:00:00"))/86400000);
+}
+function esc(x){
+  return String(x==null?"":x).replace(/[&<>"']/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function num(n){ return Number(n).toLocaleString("en-US"); }
+
+/* IBM AS/400 示範資料（10 筆，日期相對今天產生；欄位同 ibm_data.py） */
+function getIbmLots(){
+  return [
+    {lot_no:"LOT-2612-001",part_no:"PN-A101",order_no:"WO-8801",input_qty:1500,good_cum:620,target:1000,first_pending:dstr(-9),last_check:dstr(-1),recheck:3,due_date:dstr(2), owner:"股長 王小明", disposition:"修理品再仕掛中"},
+    {lot_no:"LOT-2612-002",part_no:"PN-B205",order_no:"WO-8802",input_qty:1200,good_cum:540,target:900, first_pending:dstr(-7),last_check:dstr(-1),recheck:2,due_date:dstr(3), owner:"課長 李美玲", disposition:"等待再檢"},
+    {lot_no:"LOT-2612-003",part_no:"PN-C310",order_no:"WO-8803",input_qty:1000,good_cum:710,target:850, first_pending:dstr(-4),last_check:dstr(0), recheck:1,due_date:dstr(6), owner:"股長 王小明", disposition:"修理中，今日再檢"},
+    {lot_no:"LOT-2612-004",part_no:"PN-A118",order_no:"WO-8804",input_qty:800, good_cum:430,target:650, first_pending:dstr(-3),last_check:dstr(0), recheck:1,due_date:dstr(5), owner:"課長 陳志豪", disposition:"再仕掛排程中"},
+    {lot_no:"LOT-2612-005",part_no:"PN-D422",order_no:"WO-8805",input_qty:900, good_cum:560,target:700, first_pending:dstr(-2),last_check:dstr(0), recheck:0,due_date:dstr(10),owner:"股長 林雅婷", disposition:"待安排修理"},
+    {lot_no:"LOT-2612-006",part_no:"PN-B219",order_no:"WO-8806",input_qty:1100,good_cum:680,target:800, first_pending:dstr(-1),last_check:dstr(0), recheck:0,due_date:dstr(12),owner:"課長 李美玲", disposition:"修理品回收中"},
+    {lot_no:"LOT-2612-007",part_no:"PN-E530",order_no:"WO-8807",input_qty:600, good_cum:350,target:500, first_pending:dstr(-6),last_check:dstr(-2),recheck:2,due_date:dstr(4), owner:"股長 林雅婷", disposition:"困難加工，待主管協調"},
+    {lot_no:"LOT-2612-008",part_no:"PN-C318",order_no:"WO-8808",input_qty:1300,good_cum:910,target:950, first_pending:dstr(-2),last_check:dstr(0), recheck:1,due_date:dstr(8), owner:"課長 陳志豪", disposition:"差額小，再檢一次可望達標"},
+    {lot_no:"LOT-2612-009",part_no:"PN-A090",order_no:"WO-8790",input_qty:1000,good_cum:1020,target:1000,first_pending:dstr(-5),last_check:dstr(0), recheck:1,due_date:dstr(7), owner:"股長 王小明", disposition:"中殘完成，可移轉下工程"},
+    {lot_no:"LOT-2612-010",part_no:"PN-D401",order_no:"WO-8791",input_qty:850, good_cum:860,target:800, first_pending:dstr(-3),last_check:dstr(-1),recheck:0,due_date:dstr(9), owner:"課長 李美玲", disposition:"中殘完成，可移轉下工程"}
+  ];
+}
+
+/* ---------- 本系統管理資料（LocalStorage） ---------- */
+const LS_KEY = "lotflow_githubpages_v1";
+let state = null;   // {user, responses[], notifications[], settings{}}
+let view = "dashboard";
+let currentLot = null;
+let flash = null;   // {type, text}
+
+function seedState(){
+  const now = nowStr();
+  const notifications = [];
+  let nid = 1;
+  getIbmLots().forEach(lot=>{
+    if(lot.good_cum < lot.target){
+      notifications.push({id:nid++, lot_no:lot.lot_no,
+        level: lot.recheck>=2 ? 2 : 1, sent_at:now, status:"待回覆"});
+    }
+  });
+  return {
+    user:null,
+    settings:{watch_days:3, urgent_days:5, escalation_recheck:2},
+    notifications:notifications,
+    responses:[{id:1, lot_no:"LOT-2612-001", role:"股長", name:"王小明",
+      reply_text:"修理品已再仕掛，預計明日完成再檢。",
+      expected_date:todayStr(), created_at:now}]
+  };
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ state = JSON.parse(raw); return; }
+  }catch(e){ /* LocalStorage 不可用時用記憶體 */ }
+  state = seedState(); saveState();
+}
+function saveState(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+}
+function resetDemo(){
+  const user = state.user;
+  state = seedState(); state.user = user; saveState();
+  flash = {type:"success", text:"展示資料已重設"};
+  go("settings");
+}
+
+/* ---------- 業務計算（同 app.py enrich） ---------- */
+function enrich(lot){
+  const s = state.settings;
+  const gap = Math.max(lot.target - lot.good_cum, 0);
+  const done = lot.good_cum >= lot.target;
+  const stagnation = daysBetween(lot.first_pending, todayStr());
+  const due_in = daysBetween(todayStr(), lot.due_date);
+  const rate = lot.target ? Math.round(lot.good_cum*100/lot.target) : 0;
+  let light, light_text;
+  if(done){ light="green"; light_text="中殘完成"; }
+  else if(due_in<=3 || stagnation>=s.urgent_days){ light="red"; light_text="紅燈・重點看管"; }
+  else if(due_in<=7 || stagnation>=s.watch_days){ light="yellow"; light_text="黃燈・注意"; }
+  else { light="normal"; light_text="一般"; }
+  const replies = state.responses.filter(r=>r.lot_no===lot.lot_no);
+  const latest = replies.length ? replies[replies.length-1] : null;
+  return Object.assign({}, lot, {gap,done,stagnation,due_in,rate,light,light_text,latest_reply:latest});
+}
+function loadLots(){ return getIbmLots().map(enrich); }
+function watchList(){
+  return loadLots().filter(l=>!l.done && (l.light==="red"||l.light==="yellow"))
+    .sort((a,b)=> (a.light===b.light ? a.due_in-b.due_in : (a.light==="red"?-1:1)));
+}
+
+/* ---------- 畫面元件 ---------- */
+function lotCard(l){
+  const r = l.latest_reply;
+  const replyHtml = r
+    ? '<div class="reply-line">處置：'+esc(r.reply_text)+'<br>預定完成日：<strong>'
+      +esc(r.expected_date)+'</strong>（'+esc(r.name)+' '+esc(r.created_at)+' 回覆）</div>'
+    : '<div class="reply-line no-reply">尚無處置回覆</div>';
+  const dueText = l.due_in>=0 ? "剩 "+l.due_in+" 天" : "已逾 "+(-l.due_in)+" 天";
+  return '<a class="lot-card light-'+l.light+'" href="#" onclick="return openLot(\''+l.lot_no+'\')">'
+    + '<div class="card-head"><strong>'+esc(l.part_no)+'</strong>'
+    + '<span class="badge badge-'+l.light+'">'+esc(l.light_text)+'</span></div>'
+    + '<div class="small muted">'+esc(l.lot_no)+'・工單 '+esc(l.order_no)+'・責任者 '+esc(l.owner)+'</div>'
+    + '<div class="progress"><div class="progress-bar" style="width:'+Math.min(l.rate,100)+'%"></div></div>'
+    + '<div class="small">累計良品 '+num(l.good_cum)+' / 中殘門檻 '+num(l.target)+'（'+l.rate+'%）'
+    + '　差額 <strong>'+num(l.gap)+'</strong>　停滯 <strong>'+l.stagnation+' 天</strong>'
+    + '　重檢未達 '+l.recheck+' 次</div>'
+    + '<div class="small">納期 '+esc(l.due_date)+'（'+dueText+'）</div>'
+    + replyHtml + '</a>';
+}
+function flashHtml(){
+  if(!flash) return "";
+  const h = '<div class="alert alert-'+flash.type+'">'+esc(flash.text)+'</div>';
+  flash = null; return h;
+}
+function layout(active, body){
+  const u = USERS[state.user];
+  const nav = [["dashboard","總覽","▦"],["watch","重點看管","●"],["lots","LOT追蹤","▤"],
+               ["notifications","通知","◉"],["reports","報表","▥"]];
+  const items = nav.map(n =>
+    '<button class="nav-item'+(n[0]===active?" active":"")+'" onclick="go(\''+n[0]+'\')">'
+    +'<span>'+n[2]+'</span>'+n[1]+'</button>').join("");
+  return '<header class="topbar"><div><strong>LOT FLOW</strong> <small>中檢工管追蹤系統</small></div>'
+    + '<div class="top-right"><span>'+esc(u.name)+'（'+esc(u.role)+'）</span>'
+    + '<a href="#" onclick="return go(\'settings\')">規則設定</a>'
+    + '<button class="btn btn-sm btn-outline" onclick="logout()">登出</button></div></header>'
+    + '<div class="source-bar">資料來源：IBM Power System (AS/400)（示範資料）唯讀呈現'
+    + '　最後同步：'+nowStr()+'（示範資料）</div>'
+    + '<main>'+flashHtml()+body+'</main>'
+    + '<nav class="bottom-nav">'+items+'</nav>';
+}
+
+/* ---------- 各頁 ---------- */
+function pageLogin(){
+  const opts = Object.keys(USERS).map(k =>
+    '<option value="'+k+'">'+esc(USERS[k].name)+'（'+esc(USERS[k].role)+'）帳號 '+k+'</option>').join("");
+  return '<div class="login-wrap"><h1>中檢工管 LOT 追蹤系統</h1>'
+    + '<p class="muted">管理者拿起手機，掌握中殘狀況、處置進度與重點看管品番。</p>'
+    + flashHtml()
+    + '<form class="panel" onsubmit="return doLogin(event)">'
+    + '<label>示範帳號（角色）</label><select id="loginUser">'+opts+'</select>'
+    + '<label>密碼（示範：1234）</label>'
+    + '<input type="password" id="loginPass" required placeholder="1234">'
+    + '<button class="btn" type="submit">登入</button></form>'
+    + '<p class="small muted">資料來源：IBM Power System (AS/400)（示範資料）唯讀呈現；'
+    + '本頁為 GitHub Pages 靜態展示版，回覆資料存在本裝置瀏覽器。</p></div>';
+}
+function pageDashboard(){
+  const lots = loadLots(), pending = lots.filter(l=>!l.done), watch = watchList();
+  const kpis = [["待處理 LOT",pending.length],
+    ["紅燈重點看管",pending.filter(l=>l.light==="red").length],
+    ["中殘完成",lots.filter(l=>l.done).length],
+    ["最久停滯(天)",pending.reduce((m,l)=>Math.max(m,l.stagnation),0)]];
+  const cards = kpis.map(k=>'<div class="kpi"><div class="kpi-num">'+k[1]+'</div><div>'+k[0]+'</div></div>').join("");
+  return layout("dashboard",
+    '<h1>中殘狀況總覽</h1><p class="muted">拿起手機，掌握中殘、處置進度與重點看管品番。</p>'
+    + '<div class="kpi-grid">'+cards+'</div>'
+    + '<h2>重點看管品番（前 5）</h2>'
+    + (watch.slice(0,5).map(lotCard).join("") || "<p>目前沒有重點看管品番。</p>")
+    + '<button class="btn" onclick="go(\'watch\')">看全部重點看管</button>');
+}
+function pageWatch(){
+  const watch = watchList();
+  return layout("watch",
+    '<h1>重點看管品番</h1><p class="muted">可能遲延影響納期、必須重點看管者。紅燈優先，依納期排序。</p>'
+    + (watch.map(lotCard).join("") || "<p>目前沒有重點看管品番。</p>"));
+}
+function pageLots(){
+  const q = (document.getElementById("q")||{}).value || "";
+  const st = (document.getElementById("status")||{}).value || "all";
+  let lots = loadLots();
+  if(q) lots = lots.filter(l =>
+    (l.lot_no+l.part_no+l.owner).toLowerCase().includes(q.toLowerCase()));
+  if(st==="pending") lots = lots.filter(l=>!l.done);
+  if(st==="done") lots = lots.filter(l=>l.done);
+  return layout("lots",
+    '<h1>LOT 追蹤清單</h1>'
+    + '<div class="search-row"><input id="q" placeholder="搜尋 LOT／品番／責任者" value="'+esc(q)+'" oninput="render()">'
+    + '<select id="status" onchange="render()">'
+    + '<option value="all"'+(st==="all"?" selected":"")+'>全部</option>'
+    + '<option value="pending"'+(st==="pending"?" selected":"")+'>待處理</option>'
+    + '<option value="done"'+(st==="done"?" selected":"")+'>中殘完成</option></select></div>'
+    + (lots.map(lotCard).join("") || "<p>沒有符合條件的 LOT。</p>"));
+}
+function pageDetail(){
+  const l = loadLots().find(x=>x.lot_no===currentLot);
+  if(!l) return layout("lots","<p>找不到此 LOT。</p>");
+  const replies = state.responses.filter(r=>r.lot_no===l.lot_no).slice().reverse();
+  const history = replies.map(r =>
+    '<div class="history-item"><strong>'+esc(r.name)+'（'+esc(r.role)+'）</strong> '+esc(r.created_at)
+    + '<br>'+esc(r.reply_text)+'<br>預定完成日：<strong>'+esc(r.expected_date)+'</strong></div>'
+  ).join("") || '<p class="muted">尚無處置回覆，請在下方手機輸入。</p>';
+  return layout("lots",
+    '<a href="#" onclick="return go(\'lots\')">← 回清單</a>'
+    + '<h1>'+esc(l.part_no)+' <span class="badge badge-'+l.light+'">'+esc(l.light_text)+'</span></h1>'
+    + '<section class="panel"><h2>IBM AS/400 資料（唯讀）</h2><table>'
+    + '<tr><th>LOT</th><td>'+esc(l.lot_no)+'</td><th>工單</th><td>'+esc(l.order_no)+'</td></tr>'
+    + '<tr><th>投入數</th><td>'+num(l.input_qty)+'</td><th>責任者</th><td>'+esc(l.owner)+'</td></tr>'
+    + '<tr><th>累計良品</th><td>'+num(l.good_cum)+'</td><th>中殘門檻</th><td>'+num(l.target)+'</td></tr>'
+    + '<tr><th>差額</th><td><strong>'+num(l.gap)+'</strong></td><th>達成率</th><td>'+l.rate+'%</td></tr>'
+    + '<tr><th>首次待處理</th><td>'+esc(l.first_pending)+'</td><th>停滯</th><td>'+l.stagnation+' 天</td></tr>'
+    + '<tr><th>最近中檢</th><td>'+esc(l.last_check)+'</td><th>重檢未達</th><td>'+l.recheck+' 次</td></tr>'
+    + '<tr><th>納期</th><td>'+esc(l.due_date)+'</td><th>目前處置</th><td>'+esc(l.disposition)+'</td></tr>'
+    + '</table></section>'
+    + '<section class="panel"><h2>處置回覆歷程（本系統）</h2>'+history+'</section>'
+    + '<section class="panel"><h2>手機輸入：處置回覆＋預定完成日</h2>'
+    + '<form onsubmit="return submitReply(event)">'
+    + '<label>1. 處置回覆（必填）</label>'
+    + '<textarea id="replyText" rows="3" required placeholder="例：修理品已再仕掛，預計明日完成再檢"></textarea>'
+    + '<label>2. 預定完成日（必填）</label>'
+    + '<input type="date" id="expectedDate" min="'+todayStr()+'" required>'
+    + '<button class="btn" type="submit">送出回覆</button>'
+    + '<p class="small muted">送出後即時呈現在明細、重點看管與通知紀錄，並記錄回覆時間。'
+    + '（靜態展示版存於本裝置瀏覽器 LocalStorage）</p></form></section>');
+}
+function pageNotifications(){
+  const lots = {}; loadLots().forEach(l=>lots[l.lot_no]=l);
+  const rows = state.notifications.slice()
+    .sort((a,b)=> b.level-a.level || b.id-a.id);
+  const items = rows.map(n=>{
+    const l = lots[n.lot_no] || {};
+    const follow = (n.status==="待回覆"||n.status==="已回覆待追蹤") && n.level<4
+      ? '<div class="btn-row"><button class="btn btn-success" onclick="followup('+n.id+',true)">追蹤：已達成</button>'
+        + '<button class="btn btn-danger" onclick="followup('+n.id+',false)">未達成→升級</button></div>'
+      : "";
+    return '<div class="panel"><div class="card-head"><strong>第'+n.level+'層 '+LEVELS[n.level][0]
+      + '</strong><span class="badge badge-gray">'+esc(n.status)+'</span></div>'
+      + '<div class="small muted">收件：'+LEVELS[n.level][1]+'・通知時間 '+esc(n.sent_at)+'</div>'
+      + '<div><a href="#" onclick="return openLot(\''+n.lot_no+'\')">'+esc(l.part_no||"")+' '+esc(n.lot_no)
+      + '</a> 納期 '+esc(l.due_date||"")+'・停滯 '+(l.stagnation==null?"":l.stagnation)+' 天</div>'
+      + follow + '</div>';
+  }).join("");
+  return layout("notifications",
+    '<h1>通知紀錄與升級</h1><p class="muted">一般（股長＋課長）→ 至急品（生產＋生管經理）→ '
+    + '大至急品（總經理）→ 董事長（免回覆）。追蹤未達成即升一層。</p>' + items);
+}
+function pageReports(){
+  const lots = loadLots(), pending = lots.filter(l=>!l.done);
+  const rows = [
+    ["待處理 LOT 數", pending.length],
+    ["紅燈重點看管", pending.filter(l=>l.light==="red").length],
+    ["黃燈注意", pending.filter(l=>l.light==="yellow").length],
+    ["中殘完成 LOT", lots.filter(l=>l.done).length],
+    ["待處理總差額（件）", num(pending.reduce((s,l)=>s+l.gap,0))],
+    ["最久停滯（天）", pending.reduce((m,l)=>Math.max(m,l.stagnation),0)],
+    ["重檢未達合計（次）", pending.reduce((s,l)=>s+l.recheck,0)]
+  ];
+  return layout("reports",
+    '<h1>報表摘要</h1><section class="panel"><table>'
+    + rows.map(r=>'<tr><th>'+r[0]+'</th><td class="right"><strong>'+r[1]+'</strong></td></tr>').join("")
+    + '</table></section>'
+    + '<p class="muted small">指標定義：差額＝中殘門檻－累計良品；停滯＝首次待處理至今日；'
+    + '紅燈＝納期3天內或停滯達急迫天數（暫定，待工廠核定）。</p>');
+}
+function pageSettings(){
+  const s = state.settings;
+  return layout("settings",
+    '<h1>系統規則設定</h1><p class="muted">暫定展示值，正式使用前請由工廠核定。</p>'
+    + '<form class="panel" onsubmit="return saveSettings(event)">'
+    + '<label>注意天數（黃燈）</label><input type="number" id="watchDays" min="1" value="'+s.watch_days+'">'
+    + '<label>急迫天數（紅燈）</label><input type="number" id="urgentDays" min="2" value="'+s.urgent_days+'">'
+    + '<label>升級參考：重檢未達次數</label><input type="number" id="escRecheck" min="1" value="'+s.escalation_recheck+'">'
+    + '<button class="btn" type="submit">儲存設定</button></form>'
+    + '<section class="panel"><h2>展示資料</h2>'
+    + '<p class="small muted">處置回覆、通知與設定存在本裝置瀏覽器（LocalStorage），重整保留；'
+    + '換裝置或清除瀏覽器資料即消失。正式版存 MySQL 並同步給所有人。</p>'
+    + '<button class="btn btn-outline" onclick="resetDemo()">重設展示資料</button></section>');
+}
+
+/* ---------- 動作 ---------- */
+function render(){
+  const app = document.getElementById("app");
+  if(!state.user){ app.innerHTML = pageLogin(); return; }
+  const pages = {dashboard:pageDashboard, watch:pageWatch, lots:pageLots,
+                 detail:pageDetail, notifications:pageNotifications,
+                 reports:pageReports, settings:pageSettings};
+  const keepQ = view==="lots" && document.getElementById("q");
+  const qVal = keepQ ? document.getElementById("q").value : null;
+  const qFocus = keepQ && document.activeElement === document.getElementById("q");
+  app.innerHTML = (pages[view]||pageDashboard)();
+  if(qVal !== null){
+    const q = document.getElementById("q");
+    if(q){ q.value = qVal; if(qFocus){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } }
+  }
+  window.scrollTo(0,0);
+}
+function go(v){ view = v; render(); return false; }
+function openLot(lotNo){ currentLot = lotNo; view = "detail"; render(); return false; }
+function doLogin(ev){
+  ev.preventDefault();
+  const user = document.getElementById("loginUser").value;
+  const pass = document.getElementById("loginPass").value;
+  if(USERS[user] && USERS[user].password === pass){
+    state.user = user; saveState(); view = "dashboard";
+  }else{
+    flash = {type:"error", text:"帳號或密碼錯誤（示範密碼 1234）"};
+  }
+  render(); return false;
+}
+function logout(){ state.user = null; saveState(); view = "dashboard"; render(); }
+function submitReply(ev){
+  ev.preventDefault();
+  const text = document.getElementById("replyText").value.trim();
+  const expected = document.getElementById("expectedDate").value;
+  if(!text){ flash={type:"error",text:"處置回覆不可空白"}; render(); return false; }
+  if(!expected){ flash={type:"error",text:"請選擇預定完成日"}; render(); return false; }
+  if(expected < todayStr()){
+    flash={type:"error",text:"預定完成日不可早於今天"}; render(); return false;
+  }
+  const u = USERS[state.user];
+  const nextId = state.responses.reduce((m,r)=>Math.max(m,r.id),0)+1;
+  state.responses.push({id:nextId, lot_no:currentLot, role:u.role, name:u.name,
+    reply_text:text, expected_date:expected, created_at:nowStr()});
+  state.notifications.forEach(n=>{
+    if(n.lot_no===currentLot && n.status==="待回覆") n.status = "已回覆待追蹤";
+  });
+  saveState();
+  flash = {type:"success", text:"回覆已送出，管理者手機即時可見"};
+  render(); return false;
+}
+function followup(id, achieved){
+  const n = state.notifications.find(x=>x.id===id);
+  if(!n) return;
+  if(achieved){
+    n.status = "已達成";
+    flash = {type:"success", text:"已記錄：承諾已達成"};
+  }else{
+    n.status = "未達成已升級";
+    const newLevel = Math.min(n.level+1, 4);
+    const nextId = state.notifications.reduce((m,x)=>Math.max(m,x.id),0)+1;
+    state.notifications.push({id:nextId, lot_no:n.lot_no, level:newLevel,
+      sent_at:nowStr(), status:"待回覆"});
+    flash = {type:"info", text:"未達成，已升級至第"+newLevel+"層（"+LEVELS[newLevel][0]+"）"};
+  }
+  saveState(); render();
+}
+function saveSettings(ev){
+  ev.preventDefault();
+  const v = id => Math.max(1, parseInt(document.getElementById(id).value,10)||1);
+  state.settings = {watch_days:v("watchDays"), urgent_days:Math.max(2,v("urgentDays")),
+                    escalation_recheck:v("escRecheck")};
+  saveState();
+  flash = {type:"success", text:"設定已儲存"};
+  render(); return false;
+}
+
+loadState();
+render();
+</script>
+</body>
+</html>
