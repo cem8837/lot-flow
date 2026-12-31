@@ -20,8 +20,16 @@
   正式上線需後端（PHP/Python + ODBC 唯讀連 Db2 for i + MySQL），見 README.md。
 
   本檔案 CSS / JS 全內嵌、無外部依賴，離線雙擊開啟也能跑。
+
+  學習閱讀順序：
+    1. CSS：顏色、版面、卡片與手機畫面樣式
+    2. JavaScript 資料：示範帳號、通知層級、LOT 與初始狀態
+    3. 計算與畫面：把資料整理後顯示成各個頁面
+    4. 操作功能：登入、搜尋、回覆、追蹤與設定
+    5. 程式入口：載入儲存資料，再畫出第一個畫面
 -->
 <style>
+  /* 1. 全站共用：顏色、字體與基本版面 */
   :root{
     --navy:#16324f; --navy2:#1f4a73; --bg:#f4f6f8; --card:#fff;
     --text:#22303c; --muted:#6b7a86; --line:#dde4ea;
@@ -113,7 +121,8 @@
   .login-wrap{max-width:480px;margin:0 auto;padding:36px 16px}
   .hidden{display:none}
 
-  /* === 回清單按鈕放大 + 紅燈品醒目閃爍（使用者回饋） === */
+  /* 2. 紅燈視覺提示：強化重要案件，並支援減少動態效果設定 */
+  /* 回清單按鈕放大 + 紅燈品醒目閃爍（使用者回饋） */
   :root{--red-dark:#8f1212; --red-deep:#b71c1c}
   .back-btn{position:sticky;top:8px;z-index:6;display:inline-flex;align-items:center;gap:10px;
     min-height:56px;padding:14px 24px;margin:4px 0 14px;background:var(--navy);color:#fff !important;
@@ -149,27 +158,33 @@
 
 <script>
 "use strict";
-/* =====================================================================
-   資料層說明
-   - IBM_LOTS：模擬 IBM Power System (AS/400) 回傳的唯讀資料（示範資料）。
-     正式版改由後端以 ODBC 唯讀查詢 Db2 for i 後回傳相同欄位，
-     GitHub Pages 靜態版無法直連 AS/400，故在此以示範資料模擬。
-   - 管理資料（處置回覆/預定完成日/通知/參數）：存 LocalStorage，
-     正式版存 MySQL，責任者在手機網頁輸入。
-   ===================================================================== */
+/*
+  JavaScript 閱讀地圖
+  A. 設定和小工具：帳號、通知層級、日期與文字處理
+  B. 範例資料：LOT 資料，以及首次開啟時的通知和回覆
+  C. 資料處理：儲存、計算燈號、整理重點清單
+  D. 畫面組成：卡片、共用版面，以及每一個功能頁
+  E. 使用者操作：切頁、登入、送出回覆、追蹤和修改設定
+  F. 啟動：載入資料後，呼叫 render() 顯示畫面
 
-// 示範帳號：帳號 -> {password, name, role}（展示用；正式版改伺服器登入驗證）
+  本版資料來源：
+  - LOT 是模擬 IBM Power System (AS/400) 回傳的唯讀資料；正式版由後端查詢。
+  - 回覆、通知和設定存在瀏覽器 LocalStorage；正式版改由後端存入 MySQL。
+*/
+
+/* A. 設定和小工具 */
+// 示範帳號：左邊是登入代號，右邊記錄密碼、顯示姓名和角色。
 const USERS = {
-  chief:   {password:"1234", name:"王小明",     role:"股長"},
-  section: {password:"1234", name:"李美玲",     role:"部門課長"},
-  prod:    {password:"1234", name:"張經理",     role:"生產經理"},
+  chief:   {password:"1234", name:"楊紹庭",     role:"股長"},
+  section: {password:"1234", name:"金崇德",     role:"部門課長"},
+  prod:    {password:"1234", name:"李經理",     role:"生產經理"},
   plan:    {password:"1234", name:"劉經理",     role:"生管經理"},
   gm:      {password:"1234", name:"總經理",     role:"總經理"},
   chair:   {password:"1234", name:"董事長",     role:"董事長"},
   admin:   {password:"1234", name:"系統管理者", role:"管理者"}
 };
 
-// 四層升級：層級 -> [名稱, 收件角色]
+// 通知層級對照表：每一層對應通知名稱及負責回覆的角色。
 const LEVELS = {
   1:["一般通知","股長＋部門課長"],
   2:["至急品","生產經理＋生管經理"],
@@ -182,6 +197,7 @@ function dstr(offsetDays){
   return d.toISOString().slice(0,10);
 }
 function todayStr(){ return dstr(0); }
+// 產生目前時間文字，供回覆時間與通知時間使用。
 function nowStr(){
   const d = new Date(), p = n => String(n).padStart(2,"0");
   return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
@@ -189,29 +205,33 @@ function nowStr(){
 function daysBetween(a,b){ // b - a（天）
   return Math.round((new Date(b+"T00:00:00") - new Date(a+"T00:00:00"))/86400000);
 }
+// 將文字安全地放進 HTML，避免使用者輸入被當成網頁標籤執行。
 function esc(x){
   return String(x==null?"":x).replace(/[&<>"']/g, c =>
     ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+// 數字加上千分位逗號，讓數量更容易閱讀。
 function num(n){ return Number(n).toLocaleString("en-US"); }
 
-/* IBM AS/400 示範資料（10 筆，日期相對今天產生；欄位同 ibm_data.py） */
+/* B. 範例資料 */
+// 模擬 IBM 回傳的 LOT 清單；日期會依今天自動往前或往後計算。
 function getIbmLots(){
   return [
-    {lot_no:"LOT-2612-001",part_no:"PN-A101",order_no:"WO-8801",input_qty:1500,good_cum:620,target:1000,first_pending:dstr(-9),last_check:dstr(-1),recheck:3,due_date:dstr(2), owner:"股長 王小明", disposition:"修理品再仕掛中"},
-    {lot_no:"LOT-2612-002",part_no:"PN-B205",order_no:"WO-8802",input_qty:1200,good_cum:540,target:900, first_pending:dstr(-7),last_check:dstr(-1),recheck:2,due_date:dstr(3), owner:"課長 李美玲", disposition:"等待再檢"},
-    {lot_no:"LOT-2612-003",part_no:"PN-C310",order_no:"WO-8803",input_qty:1000,good_cum:710,target:850, first_pending:dstr(-4),last_check:dstr(0), recheck:1,due_date:dstr(6), owner:"股長 王小明", disposition:"修理中，今日再檢"},
+    {lot_no:"LOT-2612-001",part_no:"PN-A101",order_no:"WO-8801",input_qty:1500,good_cum:620,target:1000,first_pending:dstr(-9),last_check:dstr(-1),recheck:3,due_date:dstr(2), owner:"股長 楊紹庭", disposition:"修理品再仕掛中"},
+    {lot_no:"LOT-2612-002",part_no:"PN-B205",order_no:"WO-8802",input_qty:1200,good_cum:540,target:900, first_pending:dstr(-7),last_check:dstr(-1),recheck:2,due_date:dstr(3), owner:"課長 金崇德", disposition:"等待再檢"},
+    {lot_no:"LOT-2612-003",part_no:"PN-C310",order_no:"WO-8803",input_qty:1000,good_cum:710,target:850, first_pending:dstr(-4),last_check:dstr(0), recheck:1,due_date:dstr(6), owner:"股長 楊紹庭", disposition:"修理中，今日再檢"},
     {lot_no:"LOT-2612-004",part_no:"PN-A118",order_no:"WO-8804",input_qty:800, good_cum:430,target:650, first_pending:dstr(-3),last_check:dstr(0), recheck:1,due_date:dstr(5), owner:"課長 陳志豪", disposition:"再仕掛排程中"},
     {lot_no:"LOT-2612-005",part_no:"PN-D422",order_no:"WO-8805",input_qty:900, good_cum:560,target:700, first_pending:dstr(-2),last_check:dstr(0), recheck:0,due_date:dstr(10),owner:"股長 林雅婷", disposition:"待安排修理"},
-    {lot_no:"LOT-2612-006",part_no:"PN-B219",order_no:"WO-8806",input_qty:1100,good_cum:680,target:800, first_pending:dstr(-1),last_check:dstr(0), recheck:0,due_date:dstr(12),owner:"課長 李美玲", disposition:"修理品回收中"},
+    {lot_no:"LOT-2612-006",part_no:"PN-B219",order_no:"WO-8806",input_qty:1100,good_cum:680,target:800, first_pending:dstr(-1),last_check:dstr(0), recheck:0,due_date:dstr(12),owner:"課長 金崇德", disposition:"修理品回收中"},
     {lot_no:"LOT-2612-007",part_no:"PN-E530",order_no:"WO-8807",input_qty:600, good_cum:350,target:500, first_pending:dstr(-6),last_check:dstr(-2),recheck:2,due_date:dstr(4), owner:"股長 林雅婷", disposition:"困難加工，待主管協調"},
     {lot_no:"LOT-2612-008",part_no:"PN-C318",order_no:"WO-8808",input_qty:1300,good_cum:910,target:950, first_pending:dstr(-2),last_check:dstr(0), recheck:1,due_date:dstr(8), owner:"課長 陳志豪", disposition:"差額小，再檢一次可望達標"},
-    {lot_no:"LOT-2612-009",part_no:"PN-A090",order_no:"WO-8790",input_qty:1000,good_cum:1020,target:1000,first_pending:dstr(-5),last_check:dstr(0), recheck:1,due_date:dstr(7), owner:"股長 王小明", disposition:"中殘完成，可移轉下工程"},
-    {lot_no:"LOT-2612-010",part_no:"PN-D401",order_no:"WO-8791",input_qty:850, good_cum:860,target:800, first_pending:dstr(-3),last_check:dstr(-1),recheck:0,due_date:dstr(9), owner:"課長 李美玲", disposition:"中殘完成，可移轉下工程"}
+    {lot_no:"LOT-2612-009",part_no:"PN-A090",order_no:"WO-8790",input_qty:1000,good_cum:1020,target:1000,first_pending:dstr(-5),last_check:dstr(0), recheck:1,due_date:dstr(7), owner:"股長 楊紹庭", disposition:"中殘完成，可移轉下工程"},
+    {lot_no:"LOT-2612-010",part_no:"PN-D401",order_no:"WO-8791",input_qty:850, good_cum:860,target:800, first_pending:dstr(-3),last_check:dstr(-1),recheck:0,due_date:dstr(9), owner:"課長 金崇德", disposition:"中殘完成，可移轉下工程"}
   ];
 }
 
-/* ---------- 本系統管理資料（LocalStorage） ---------- */
+/* C. 本機資料與狀態 */
+// LS_KEY 是瀏覽器儲存資料的名稱；state 是目前整個畫面共用的資料。
 const LS_KEY = "lotflow_githubpages_v2"; // v2：PN-A101 補齊第1層股課長＋第2層生產/生管經理回答歷程
 let state = null;   // {user, responses[], notifications[], settings{}}
 let view = "dashboard";
@@ -244,10 +264,10 @@ function seedState(){
   });
   const responses = [
     // PN-A101 第1層一般通知：股長＋課長
-    {id:1, lot_no:"LOT-2612-001", level:1, role:"股長", name:"王小明",
+    {id:1, lot_no:"LOT-2612-001", level:1, role:"股長", name:"楊紹庭",
       reply_text:"第1次修理品已再仕掛，產線每日確認再檢數量；若仍不足，立即安排第2次修理補足差額。",
       expected_date:dstr(-3), created_at:dstr(-9)+" 10:05"},
-    {id:2, lot_no:"LOT-2612-001", level:1, role:"部門課長", name:"李美玲",
+    {id:2, lot_no:"LOT-2612-001", level:1, role:"部門課長", name:"金崇德",
       reply_text:"已協調修理人力與設備優先支援本品番，並每日確認進度；若預定完成日仍未達中殘，同意升級為至急品。",
       expected_date:dstr(-3), created_at:dstr(-8)+" 09:20"},
     // PN-A101 第2層至急品：生產經理＋生管經理（第1層預定日未達成後升級）
@@ -258,10 +278,10 @@ function seedState(){
       reply_text:"納期僅剩2天，已列紅燈重點看管並每日追蹤，也預先協調出貨排程；若明日仍未達中殘，將影響納期，立即升級大至急品。",
       expected_date:dstr(1), created_at:dstr(-1)+" 15:40"},
     // PN-B205（停滯7天、重檢2次）：第1層已回答未達成，已升級第2層待回覆
-    {id:5, lot_no:"LOT-2612-002", level:1, role:"股長", name:"王小明",
+    {id:5, lot_no:"LOT-2612-002", level:1, role:"股長", name:"楊紹庭",
       reply_text:"修理品已再仕掛並安排再檢，若數量仍不足將再安排一輪修理。",
       expected_date:dstr(-2), created_at:dstr(-7)+" 10:15"},
-    {id:6, lot_no:"LOT-2612-002", level:1, role:"部門課長", name:"李美玲",
+    {id:6, lot_no:"LOT-2612-002", level:1, role:"部門課長", name:"金崇德",
       reply_text:"已協調設備時段支援修理與再檢，每日回報累計良品進度。",
       expected_date:dstr(-2), created_at:dstr(-6)+" 09:30"},
     // PN-E530（停滯6天、重檢2次、困難加工）：第1層已回答未達成，已升級第2層待回覆
@@ -279,16 +299,32 @@ function seedState(){
     responses:responses
   };
 }
+// 開啟時先讀瀏覽器儲存資料；第一次使用時才建立範例資料。
 function loadState(){
   try{
     const raw = localStorage.getItem(LS_KEY);
-    if(raw){ state = JSON.parse(raw); return; }
+    if(raw){
+      state = JSON.parse(raw);
+      const migrate = value => {
+        if(typeof value === "string") return value.replace(/王曉明|王晓明|王小明/g,"楊紹庭").replace(/李美玲/g,"金崇德");
+        if(Array.isArray(value)) return value.map(migrate);
+        if(value && typeof value === "object"){
+          Object.keys(value).forEach(key => value[key]=migrate(value[key]));
+        }
+        return value;
+      };
+      state = migrate(state);
+      saveState();
+      return;
+    }
   }catch(e){ /* LocalStorage 不可用時用記憶體 */ }
   state = seedState(); saveState();
 }
+// 把最新的 state 寫回瀏覽器，重新整理後仍能保留。
 function saveState(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
 }
+// 將示範資料恢復初始狀態；目前登入者會保留。
 function resetDemo(){
   const user = state.user;
   state = seedState(); state.user = user; saveState();
@@ -296,7 +332,8 @@ function resetDemo(){
   go("settings");
 }
 
-/* ---------- 業務計算（同 app.py enrich） ---------- */
+/* D. 計算 LOT 狀態 */
+// 為單筆 LOT 加上差額、達成率、停滯天數和紅黃綠燈。
 function enrich(lot){
   const s = state.settings;
   const gap = Math.max(lot.target - lot.good_cum, 0);
@@ -314,12 +351,14 @@ function enrich(lot){
   return Object.assign({}, lot, {gap,done,stagnation,due_in,rate,light,light_text,latest_reply:latest});
 }
 function loadLots(){ return getIbmLots().map(enrich); }
+// 重點清單只收未完成案件，並依燈號和納期排序。
 function watchList(){
   return loadLots().filter(l=>!l.done && (l.light==="red"||l.light==="yellow"))
     .sort((a,b)=> (a.light===b.light ? a.due_in-b.due_in : (a.light==="red"?-1:1)));
 }
 
-/* ---------- 畫面元件 ---------- */
+/* E. 共用畫面元件 */
+// 將一筆 LOT 資料組成可點擊的案件卡片。
 function lotCard(l){
   const r = l.latest_reply;
   const replyHtml = r
@@ -343,6 +382,7 @@ function flashHtml(){
   const h = '<div class="alert alert-'+flash.type+'">'+esc(flash.text)+'</div>';
   flash = null; return h;
 }
+// 各頁共用的外框：頁首、目前登入者、內容區和底部導覽列。
 function layout(active, body){
   const u = USERS[state.user];
   const nav = [["dashboard","總覽","▦"],["watch","重點看管","●"],["lots","LOT追蹤","▤"],
@@ -360,7 +400,7 @@ function layout(active, body){
     + '<nav class="bottom-nav">'+items+'</nav>';
 }
 
-/* ---------- 各頁 ---------- */
+/* F. 各個畫面（每個 page 開頭的函式負責組出一頁） */
 function pageLogin(){
   const opts = Object.keys(USERS).map(k =>
     '<option value="'+k+'">'+esc(USERS[k].name)+'（'+esc(USERS[k].role)+'）帳號 '+k+'</option>').join("");
@@ -522,7 +562,8 @@ function pageSettings(){
     + '<button class="btn btn-outline" onclick="resetDemo()">重設展示資料</button></section>');
 }
 
-/* ---------- 動作 ---------- */
+/* G. 畫面更新和使用者操作 */
+// render() 依照 view 選擇頁面函式，重新產生畫面內容。
 function render(){
   const app = document.getElementById("app");
   if(!state.user){ app.innerHTML = pageLogin(); return; }
@@ -555,6 +596,7 @@ function go(v){
   if(v==="watch"){ watchLightFilter = "all"; }
   view = v; render(); return false;
 }
+// 清除使用者自行套用的清單篩選條件。
 function clearLotsFilter(){ lotsStatusFilter = "all"; lotsQuery = ""; render(); return false; }
 function clearWatchFilter(){ watchLightFilter = "all"; render(); return false; }
 /* 總覽 KPI 卡點擊跳轉 */
@@ -580,7 +622,9 @@ function kpiGoLongest(){ // 最久停滯 → 停滯最久那筆 LOT 明細
   currentLot = pending[0].lot_no;
   view = "detail"; pendingHighlightId = "detail-top"; render(); return false;
 }
+// 點擊 LOT 卡片後，記住 LOT 編號並切換到明細頁。
 function openLot(lotNo){ currentLot = lotNo; view = "detail"; render(); return false; }
+// 登入時比對示範帳號和密碼，成功後顯示總覽。
 function doLogin(ev){
   ev.preventDefault();
   const user = document.getElementById("loginUser").value;
@@ -593,6 +637,7 @@ function doLogin(ev){
   render(); return false;
 }
 function logout(){ state.user = null; saveState(); view = "dashboard"; render(); }
+// 檢查表單內容，新增回覆紀錄，並更新相關通知狀態。
 function submitReply(ev){
   ev.preventDefault();
   const text = document.getElementById("replyText").value.trim();
@@ -614,6 +659,7 @@ function submitReply(ev){
   flash = {type:"success", text:"回覆已送出，管理者手機即時可見"};
   render(); return false;
 }
+// 記錄追蹤結果；未達成時建立下一層通知。
 function followup(id, achieved){
   const n = state.notifications.find(x=>x.id===id);
   if(!n) return;
@@ -630,6 +676,7 @@ function followup(id, achieved){
   }
   saveState(); render();
 }
+// 讀取設定表單，檢查數值後存入 state。
 function saveSettings(ev){
   ev.preventDefault();
   const v = id => Math.max(1, parseInt(document.getElementById(id).value,10)||1);
@@ -640,6 +687,7 @@ function saveSettings(ev){
   render(); return false;
 }
 
+/* H. 程式入口：先載入資料，再畫出畫面 */
 loadState();
 render();
 </script>
